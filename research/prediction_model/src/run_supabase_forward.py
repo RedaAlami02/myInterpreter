@@ -78,6 +78,10 @@ MAX_LAG_DAYS = 4
 # write. Scoring before it settles would make the "genuine" row depend on which
 # minute the job happened to run.
 MIN_SETTLE_MINUTES = 60
+# Age alone is not enough: a row stamped 15:54 is "old enough" two hours later
+# but can still be rewritten that evening. Only a later calendar day guarantees
+# the publication window has passed.
+SAME_DAY_SCORING_ALLOWED = False
 
 
 class ForwardError(RuntimeError):
@@ -267,9 +271,15 @@ def run(apply: bool, snapshot_dir: Path | None, env_file: Path | None,
         observed = panel.loc[panel["date"].eq(latest), "observation_ts"].max()
         now = pd.Timestamp(datetime.now(timezone.utc))
         settled = pd.isna(observed) or (now - observed).total_seconds() >= settle_minutes * 60
+        same_day = latest.date() >= today and not SAME_DAY_SCORING_ALLOWED
+        waiting_reason = None
+        if pending and same_day:
+            waiting_reason = "score_after_the_session_day"
+        elif pending and not settled:
+            waiting_reason = "close_still_settling"
 
         new_rows = []
-        waiting = pending and not settled
+        waiting = waiting_reason is not None
         if pending and not waiting:
             models, model_hashes = load_models()
             new_rows = predict_latest(
@@ -284,6 +294,7 @@ def run(apply: bool, snapshot_dir: Path | None, env_file: Path | None,
             "data_latest": str(latest.date()),
             "observed_at": str(observed),
             "settle_minutes": settle_minutes,
+            "waiting_reason": waiting_reason,
             "eligible": int(panel[panel["date"].eq(latest)]["eligible"].sum()),
             "prediction_pending": pending and not waiting,
             "prediction_rows": len(new_rows),

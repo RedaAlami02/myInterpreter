@@ -8,11 +8,13 @@ on:
         type: boolean
         default: true
   schedule:
-    # Casablanca is UTC+0. The session closes at 15:30, but the stored close is
-    # still rewritten for a while afterwards (observed final writes at 20:39 and
-    # 20:55), so scoring waits past the publication window and the runner also
-    # refuses a session whose row is younger than 60 minutes. These slots are
-    # cheap no-ops unless a session date is missing from the ledger.
+    # Casablanca is UTC+0. A session's stored close is rewritten for hours after
+    # the 15:30 close (final writes observed from 16:45 to 20:55), so the runner
+    # never scores a session on its own calendar day and also refuses a row
+    # younger than 60 minutes. GitHub delays these slots by hours, which usually
+    # lands the evening runs after midnight and lets them score; the morning slot
+    # is the dependable one. All slots are cheap no-ops when the ledger is
+    # already current.
     - cron: "15 21 * * 1-5"
     - cron: "45 22 * * 1-5"
     # Next-morning catch-up for a session that never landed overnight.
