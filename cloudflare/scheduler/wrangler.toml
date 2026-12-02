@@ -2,15 +2,15 @@ name = "myinterpreter-scheduler"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
-# Every trigger is safe to repeat because the GitHub side is idempotent:
-#  - every 15 minutes through the Casablanca session, dispatch the order-book
-#    capture (it refuses to run outside the session window anyway).
-#  - every 15 minutes through the evening, dispatch the close job. Its preflight
-#    publishes once and exits immediately afterwards.
-#  - once a day, check that a close actually published and that the site and
-#    the health audit are fine; alert if not.
+# Dispatch moved to Supabase's pg_cron
+# (migrations/supabase/20261127_supabase_cron_dispatch.sql): this Worker's cron
+# triggers vanished for a whole day on 2026-11-26, and when they came back on
+# 2026-12-02 both schedulers dispatched every slot, so the workflow's
+# concurrency group cancelled queued duplicates and the close was delayed.
+# Only the daily check stays here — it runs on a different path from the
+# dispatcher it watches.
 [triggers]
-crons = ["*/15 8-15 * * 1-5", "5,20,35,50 8-15 * * 1-5", "0,30 16-20 * * 1-5", "0 22 * * *"]
+crons = ["0 22 * * *"]
 
 [vars]
 GITHUB_REPO = "RedaAlami02/myInterpreter"

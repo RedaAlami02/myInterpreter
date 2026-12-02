@@ -1,16 +1,19 @@
 # Cloudflare scheduler and alerter
 
-A tiny Worker that starts the daily GitHub publication and reports when
-something looks wrong. It never touches market data; publishing stays in
-Actions, where the preflight makes repeated dispatches harmless.
+A tiny Worker that reports when something looks wrong. It never touches market
+data; publishing stays in Actions, where the preflight makes repeated
+dispatches harmless.
+
+The 15-minute dispatches moved to Supabase's pg_cron
+(`migrations/supabase/20261127_supabase_cron_dispatch.sql`) after this Worker's
+cron triggers vanished for a whole day: when they returned, both schedulers
+fired every slot and the workflow's concurrency group cancelled queued
+duplicates and delayed the close. The `/run` endpoint still dispatches by hand.
 
 ## What it does
 
 | Trigger (UTC) | Action |
 |---|---|
-| `*/15 8-15 * * 1-5` | Dispatches `exchange-orderbook-publication.yml` with `force=false`, so the capture still refuses to run outside the session window. |
-| `5,20,35,50 8-15 * * 1-5` | Dispatches `exchange-price-publication.yml` during the session. The preflight decides: refresh quotes only while the session is open, publish the full close once the local clock passes 15:45. |
-| `0,30 16-20 * * 1-5` | Same dispatch after the session, as a safety net for a missed close. Every run is a no-op once the day's `data` row exists. |
 | `0 22 * * *` | Checks that a successful price run started after 15:00 today (weekdays), that the newest health audit did not fail, and that the site answers; sends a webhook alert when anything is wrong. |
 
 ## One-time setup
