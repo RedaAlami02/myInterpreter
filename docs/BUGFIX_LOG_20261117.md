@@ -4,6 +4,11 @@ Bugs found while tracing why "synchronized data is always wrong". Items marked
 **fixed** are on `master` and, where applicable, verified in production. Items
 marked **open** were confirmed by reading the code but are not yet changed.
 
+New entries go at the end of the table with the next number. Say what a user
+would have seen, what the fix was, and how it was verified — a run id, a query
+result, or "verified in production". Anything knowingly left undone belongs in
+the Open section, not left out.
+
 ## Fixed
 
 | # | Defect | Effect | Fix |
@@ -63,9 +68,27 @@ marked **open** were confirmed by reading the code but are not yet changed.
 
 ## Open — worth fixing next
 
-Nothing outstanding at the time of writing. The 188 KB screener HTML is the
-only remaining size problem, and shrinking it means redesigning the table, not
-a tweak.
+- **38 tests fail on `master`, and nothing runs them in CI.** About 20 are
+  stale PHP fixtures: `screener.php`, `portfolio.php` and the history preview
+  were rewritten and the fixtures still assert the old output —
+  `render_market_screen_fixture.php` even reads `$marketPreviewSnapshot`, which
+  the screener no longer sets. The rest are packaging and SQL suites
+  (`test_manual_trial_package`, `test_deployment_review`,
+  `test_verified_close_display_sql`, `test_worker_distribution`,
+  `test_direct_source_gate`) that fail on bundled dependencies and schema
+  assumptions. Repair the three page fixtures; leave the packaging ones unless
+  a review bundle is being shipped. (Measured 2026-11-26: same 38 with or
+  without that day's changes.)
+- **A suspended instrument shows "Prix indisponible" with a dash** in the app
+  even though its last traded price is known — DIS, DLM, SAMIR and the other
+  `NT` names. Showing the last price with its date and "non traité" would be
+  more honest. A product decision, not a defect.
+- **The buy form takes free text for the company.** Names now resolve
+  case-insensitively (entry 51), but a real typo still ends in the generic
+  "Impossible d'enregistrer cet achat"; a picker plus a "Société inconnue : …"
+  message would say what happened.
+- The 188 KB screener HTML is still the largest page; shrinking it means
+  redesigning the table, not a tweak.
 
 ## Not a bug, but worth knowing
 
