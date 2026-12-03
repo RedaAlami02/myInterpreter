@@ -5,3 +5,4 @@ market_date,rows,run_mode,source,generation_time,data_hash,note
 2026-11-27,63,AUTOMATED_SUPABASE_FORWARD,SUPABASE_LIVE,2026-11-28T03:21:11.434073+00:00,343949af7c568bf8dcfa84386821fdd13f455bf17208c8638fde4a114a1f332f,scheduled shadow inference on the production market tables
 2026-11-30,68,AUTOMATED_SUPABASE_FORWARD,SUPABASE_LIVE,2026-12-01T09:59:21.018864+00:00,cce01616a489f07af6667dd8a1f32cf54880843ba69a2565674e52c5ea00c654,scheduled shadow inference on the production market tables
 2026-12-01,68,AUTOMATED_SUPABASE_FORWARD,SUPABASE_LIVE,2026-12-02T04:39:20.282489+00:00,76562de8549f66da242bc77ce4baf0e421c5a69fb51d7795709a1b3f0f5e5b16,scheduled shadow inference on the production market tables
+2026-12-02,68,AUTOMATED_SUPABASE_FORWARD,SUPABASE_LIVE,2026-12-03T09:11:01.006682+00:00,90179227f6fadc615b0f97718e6d0bcd18c1140b2aad93e785337d6503343dd3,scheduled shadow inference on the production market tables
