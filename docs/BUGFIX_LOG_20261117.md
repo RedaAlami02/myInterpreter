@@ -65,8 +65,16 @@ the Open section, not left out.
 | 50 | The dispatcher stopped for a whole day, silently | Cloudflare invoked the scheduler Worker every 15 minutes until 2026-11-26 20:30, then not once on the 27th (confirmed in Cloudflare's invocation metrics; a probe trigger never fired, and redeploying, re-registering the triggers and re-publishing all changed nothing). No alert fired because the alert is a cron in the same Worker, and the audit's week-long windows hide a one-day gap. The day's close was published by hand | `tools/check_publication_liveness.py` compares the exchange's own last-trade date with published history and fails the health job on a gap, from GitHub's schedule, which still fires. `20261127_supabase_cron_dispatch.sql` adds a pg_cron dispatcher inside Supabase with the same slots; verified end to end (GitHub answered 401 to a deliberate bad token). It starts work once the Vault secret `github_dispatch_pat` exists |
 | 51 | A hand-typed trade was rejected unless the name matched byte for byte | `record_trade` required `p_c_name = company.name`: "delta holding" answered `Unknown company` and a trailing space answered `Invalid trade input`, while the web form is a free-text field with an autocomplete list and the page only said "Impossible d'enregistrer cet achat". A user's 15 DELTA HOLDING shares were never written | `20261201_trade_company_matching.sql` collapses whitespace and resolves the typed name to the stored spelling when exactly one company matches ignoring case; the holding, the purchase log and the idempotency record all use the canonical name. Verified for lowercase and stray whitespace; unknown names still fail, and a retry with another spelling stays idempotent |
 | 52 | Both schedulers dispatched when Cloudflare recovered | On 2026-12-02 Cloudflare's cron triggers returned while pg_cron was already sending the same slots: 8 runs an hour instead of 4, and the workflow's concurrency group cancelled queued duplicates — the 15:50 close slot had one run cancelled and one queued behind a slow capture. One intraday capture also failed with `CAPTURE_FAILED` at 10:20 | The Worker keeps only the 22:00 alert; pg_cron owns the dispatches. The close still published at 16:01 — that 15:50 run took 11m51s on a slow exchange, inside the 20-minute timeout |
+| 53 | The daily liveness check could skip the session it exists to watch | `check_publication_liveness.py` answers "session still open" and exits 0 before 15:45 local, and the health workflow ran only once a day. On 2026-12-04 GitHub delivered the 06:30 run at 15:10, so 12-03's close was never checked; any day whose single delivery lands before 15:45 goes unverified | A second schedule, `15 16 * * 1-5`, in `market-health.yml`. GitHub delays crons but never runs them early, so this slot always executes after the gate and checks the day's session. The workflow's own check is proven (run 47906082674: `published: history exists for the exchange session 2026-12-07`); the new slot takes effect on the next weekday |
 
 ## Open — worth fixing next
+
+- **Only one dependable dispatcher remains.** pg_cron owns every slot; the
+  GitHub crons that were meant to back it up are barely delivered, and
+  Cloudflare keeps only the 22:00 alert. If Supabase's scheduler stops, the
+  second daily liveness run reports it the same day — at best. One cheap
+  Cloudflare dispatch (a single request; the preflight no-ops when the close is
+  stored) would be a second net.
 
 - **38 tests fail on `master`, and nothing runs them in CI.** About 20 are
   stale PHP fixtures: `screener.php`, `portfolio.php` and the history preview
@@ -92,6 +100,17 @@ the Open section, not left out.
 
 ## Not a bug, but worth knowing
 
+- GitHub's own `schedule:` deliveries are heavily delayed or dropped. On
+  2026-12-07 none of the price workflow's 32 intraday crons produced a run —
+  all 42 runs that day came from pg_cron's dispatch slots — while on 12-04 four
+  scheduled runs arrived 1 to 12 hours late. pg_cron is the dependable
+  dispatcher; the workflow crons only add coverage when GitHub delivers them.
+- External interruptions this week cost no data. The 12-03 16:30 evening run
+  failed with the exchange's `CAPTURE_FAILED` and the 17:00 slot recovered; the
+  12-07 19:30 run never started during GitHub's critical Actions outage
+  (status-page incident opened 19:29) and 20:00 recovered.
+- The public site answers a GET in about 0.2 s; its host rejects `HEAD` with an
+  SSL EOF, which is not an outage.
 - Three order-book-free symbols (DIS, DLM, SAM) are suspended, not missing.
 - Medias24 rejects CI egress; CDG serves cloud order books with the same depth.
 - The app discards a quote whose capture time is later than the device clock. A

@@ -9,6 +9,12 @@ on:
         default: 7
   schedule:
     - cron: "30 6 * * *"
+    # GitHub delays cron deliveries by hours (the 06:30 slot has arrived as
+    # late as 19:59). A delivery before 15:45 local makes the liveness check
+    # skip the day's session, and there was only one delivery a day — so a day
+    # whose run landed early was never verified. This post-close slot cannot
+    # arrive before 16:15 UTC, so it always checks a completed session.
+    - cron: "15 16 * * 1-5"
 
 permissions:
   contents: read

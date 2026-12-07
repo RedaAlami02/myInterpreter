@@ -11,7 +11,7 @@ wins.
 |---|---|
 | Site | PHP 8 on InfinityFree (`myinterpreter.infinityfree.me`), deployed by FTP from `master` via `php-runtime-deploy.yml` / `deploy.py` |
 | Database | Supabase Postgres + PostgREST. Service role is read-only on public tables; every write goes through a `SECURITY DEFINER` RPC |
-| Automation | GitHub Actions (capture → publish → audit). GitHub disables schedules after 60 days without repository activity; `keepalive.yml` commits weekly to prevent that |
+| Automation | GitHub Actions (capture → publish → audit), started by Supabase `pg_cron` dispatches. GitHub disables schedules after 60 days without repository activity; `keepalive.yml` commits weekly to prevent that |
 | App | Flutter client in `myinterpreter_app/`, reading the same Supabase project |
 | Retired | Appwrite. `core/Appwrite.php` is now a compatibility shim that throws on direct writes and routes reads to Supabase. Anything still calling the Appwrite REST API directly is a bug |
 
@@ -41,13 +41,24 @@ writes it from the same capture as prices.
 
 | Workflow | Schedule (UTC) | Writes |
 |---|---|---|
-| `exchange-price-publication.yml` | weekdays 16:45 | `latest_prices`, `public.data`, `dividends` |
-| `exchange-orderbook-publication.yml` | weekdays every 15 min, 08–16 | `market_orderbooks` |
-| `exchange-orderbook-identities.yml` | weekdays 07:40 | `format.isin` |
-| `market-health.yml` | daily 06:30 | nothing (audit; exits non-zero on stale prices/history) |
+| `exchange-price-publication.yml` | pg_cron dispatch at :05/:20/:35/:50, 08–15, and :00/:30, 16–20, weekdays, with `force: false` | `latest_prices`, `public.data`, `dividends`, daily valuations |
+| `exchange-orderbook-publication.yml` | pg_cron dispatch every 15 min, 08–15:45, weekdays | `market_orderbooks` |
+| `exchange-orderbook-identities.yml` | weekdays 07:40 (GitHub cron) | `format.isin` |
+| `market-health.yml` | daily 06:30 and weekdays 16:15 | nothing (audit; exits non-zero on stale prices/history or a missing session) |
 | `exchange-reconciliation.yml` | monthly, 1st 06:17 | stages annual candidates; optional share apply |
+| `prediction-shadow.yml` | 21:15 and 22:45 weekdays, 07:20 Mon–Sat | shadow prediction ledgers |
 | `keepalive.yml` | Mondays 05:00 | `.github/keepalive.txt` commit |
 | `database-snapshot.yml` | monthly, 1st 03:30 | nothing in the database; uploads a data-only dump and commits a manifest |
+
+Price and order-book runs are started by Supabase `pg_cron`
+(`migrations/supabase/20261127_supabase_cron_dispatch.sql`), which POSTs to
+GitHub's dispatch API. The workflows also carry their own GitHub crons, but
+GitHub's scheduler delivers those hours late or not at all — on 2026-12-07 none
+of the price workflow's 32 intraday slots produced a run — so treat pg_cron as
+the dispatcher and the GitHub crons as a bonus. A Cloudflare Worker keeps only
+a 22:00 alert. Both schedulers have failed silently before, so
+`tools/check_publication_liveness.py` runs in the health job and fails when the
+exchange's own last session has no published history.
 
 Database snapshots cover the public market tables only. Restoring is manual and
 documented in the runbook: an automatic restore into production would be
