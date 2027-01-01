@@ -1,0 +1,20 @@
+{
+ "bytes": 11713546,
+ "created_at": "2027-01-01T11:34:42+00:00",
+ "excluded_personal_tables": true,
+ "file": "database-snapshot-202701.sql.gz",
+ "rows": {
+  "company": 82,
+  "company_profiles": 81,
+  "data": 169322,
+  "dividend_source_snapshots": 5,
+  "dividends": 287,
+  "format": 82,
+  "latest_prices": 82,
+  "market_orderbooks": 34072,
+  "market_reference": 1,
+  "market_snapshots": 2
+ },
+ "sha256": "42cd8decc101370630de54503644f18242ae2470b80b73f10ff460da8a681912",
+ "stamp": "202701"
+}
